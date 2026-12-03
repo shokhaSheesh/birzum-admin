@@ -14,6 +14,7 @@ export const ROUTES = {
   debts: '/debts',
   debt: '/debts/:id',
   merchants: '/merchants',
+  merchantAnalytics: '/merchant-analytics',
   products: '/products',
   product: '/products/:id',
   reviews: '/reviews',

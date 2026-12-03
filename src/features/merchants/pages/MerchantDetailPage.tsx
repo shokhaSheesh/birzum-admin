@@ -1,6 +1,6 @@
 import { ArrowLeft, Palette } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { applicationsStore } from '@/entities/applications/applications'
 import { productsStore } from '@/entities/catalog/products'
 import { useFilialsOf } from '@/entities/merchants/filials'
@@ -17,6 +17,7 @@ import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { UnderlineTabs } from '@/shared/ui/UnderlineTabs'
+import { MerchantAnalytics } from '../components/MerchantAnalytics'
 import { MerchantLookModal } from '../components/MerchantLookModal'
 import { MerchantDashboard } from '../components/MerchantDashboard'
 import {
@@ -60,6 +61,9 @@ export function MerchantDetailPage() {
   const filials = useFilialsOf(id)
   const [editingLook, setEditingLook] = useState(false)
   const [tab, setTab] = useState<Tab>('filials')
+  const [params, setParams] = useSearchParams()
+  const view: 'overview' | 'analytics' =
+    params.get('view') === 'analytics' ? 'analytics' : 'overview'
   const staff = staffStore.useAll().filter((user) => user.merchantId === id)
   const productCount = productsStore.useAll().filter((p) => p.merchantId === id).length
   const applicationCount = applicationsStore.useAll().filter((a) => a.merchantId === id).length
@@ -111,121 +115,143 @@ export function MerchantDetailPage() {
         </Button>
       </div>
 
-      <MerchantDashboard merchant={merchant} />
+      <UnderlineTabs
+        label={merchant.name}
+        options={[
+          { value: 'overview' as const, label: t('merchant.view.overview') },
+          { value: 'analytics' as const, label: t('merchant.view.analytics') },
+        ]}
+        value={view}
+        onChange={(value) =>
+          setParams(value === 'analytics' ? { view: 'analytics' } : {}, { replace: true })
+        }
+      />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <section className="flex flex-col rounded-card border border-line bg-canvas">
-          <div className="px-5 pt-2">
-            <UnderlineTabs
-              label={merchant.name}
-              options={[
-                { value: 'filials', label: t('merchant.filials'), count: filials.length },
-                { value: 'staff', label: t('staff.title'), count: staff.length },
-                { value: 'products', label: t('nav.products'), count: productCount },
-                { value: 'applications', label: t('nav.applications'), count: applicationCount },
-                { value: 'reviews', label: t('nav.reviews'), count: reviewCount },
-              ]}
-              value={tab}
-              onChange={setTab}
-            />
-          </div>
-          {tab === 'staff' ? (
-            <MerchantStaff merchant={merchant} />
-          ) : tab === 'products' ? (
-            <MerchantProducts merchantId={merchant.id} />
-          ) : tab === 'applications' ? (
-            <MerchantApplications merchantId={merchant.id} />
-          ) : tab === 'reviews' ? (
-            <MerchantReviews merchantId={merchant.id} />
-          ) : filials.length === 0 ? (
-            <EmptyState
-              title={t('merchant.filials.empty')}
-              hint={t('merchant.filials.emptyHint')}
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[620px] border-t border-line">
-                <thead>
-                  <tr className="border-b border-line">
-                    <th className={th}>{t('merchant.filials')}</th>
-                    <th className={th}>{t('filial.col.phone')}</th>
-                    <th className={th}>{t('filial.col.hours')}</th>
-                    <th className={th}>{t('filial.col.staff')}</th>
-                    <th className={th}>{t('merchants.status')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filials.map((filial) => (
-                    <tr key={filial.id} className="border-b border-line last:border-b-0">
-                      <td className="px-4 py-3">
-                        <div className="flex min-w-0 flex-col">
-                          <span className="font-semibold">{tl(filial.name)}</span>
-                          <span className="text-sm text-ink-muted">{tl(filial.address)}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm whitespace-nowrap tabular-nums">
-                        {formatPhone(filial.phone)}
-                      </td>
-                      <td className="px-4 py-3 text-sm tabular-nums">{filial.hours}</td>
-                      <td className="px-4 py-3 text-sm tabular-nums">
-                        {staffOfFilial(staff, merchant.id, filial.id).length}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge tone={filial.active ? 'success' : 'neutral'}>
-                          {t(filial.active ? 'filial.open' : 'filial.closed')}
-                        </StatusBadge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      {view === 'analytics' ? (
+        <MerchantAnalytics merchant={merchant} />
+      ) : (
+        <>
+          <MerchantDashboard merchant={merchant} />
+
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <section className="flex flex-col rounded-card border border-line bg-canvas">
+              <div className="px-5 pt-2">
+                <UnderlineTabs
+                  label={merchant.name}
+                  options={[
+                    { value: 'filials', label: t('merchant.filials'), count: filials.length },
+                    { value: 'staff', label: t('staff.title'), count: staff.length },
+                    { value: 'products', label: t('nav.products'), count: productCount },
+                    {
+                      value: 'applications',
+                      label: t('nav.applications'),
+                      count: applicationCount,
+                    },
+                    { value: 'reviews', label: t('nav.reviews'), count: reviewCount },
+                  ]}
+                  value={tab}
+                  onChange={setTab}
+                />
+              </div>
+              {tab === 'staff' ? (
+                <MerchantStaff merchant={merchant} />
+              ) : tab === 'products' ? (
+                <MerchantProducts merchantId={merchant.id} />
+              ) : tab === 'applications' ? (
+                <MerchantApplications merchantId={merchant.id} />
+              ) : tab === 'reviews' ? (
+                <MerchantReviews merchantId={merchant.id} />
+              ) : filials.length === 0 ? (
+                <EmptyState
+                  title={t('merchant.filials.empty')}
+                  hint={t('merchant.filials.emptyHint')}
+                />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[620px] border-t border-line">
+                    <thead>
+                      <tr className="border-b border-line">
+                        <th className={th}>{t('merchant.filials')}</th>
+                        <th className={th}>{t('filial.col.phone')}</th>
+                        <th className={th}>{t('filial.col.hours')}</th>
+                        <th className={th}>{t('filial.col.staff')}</th>
+                        <th className={th}>{t('merchants.status')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filials.map((filial) => (
+                        <tr key={filial.id} className="border-b border-line last:border-b-0">
+                          <td className="px-4 py-3">
+                            <div className="flex min-w-0 flex-col">
+                              <span className="font-semibold">{tl(filial.name)}</span>
+                              <span className="text-sm text-ink-muted">{tl(filial.address)}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-sm whitespace-nowrap tabular-nums">
+                            {formatPhone(filial.phone)}
+                          </td>
+                          <td className="px-4 py-3 text-sm tabular-nums">{filial.hours}</td>
+                          <td className="px-4 py-3 text-sm tabular-nums">
+                            {staffOfFilial(staff, merchant.id, filial.id).length}
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusBadge tone={filial.active ? 'success' : 'neutral'}>
+                              {t(filial.active ? 'filial.open' : 'filial.closed')}
+                            </StatusBadge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <div className="flex flex-col gap-4">
+              <Details
+                title={t('merchant.section.shop')}
+                rows={[
+                  [t('merchant.description'), tl(merchant.description) || '—'],
+                  [t('merchant.phone'), formatPhone(merchant.phone)],
+                ]}
+              />
+              <Details
+                title={t('merchant.section.legal')}
+                rows={[
+                  [t('merchant.company'), merchant.legal.company],
+                  [t('merchants.inn'), merchant.legal.inn],
+                  [t('merchant.director'), merchant.legal.director],
+                  [t('merchant.address'), merchant.legal.address],
+                ]}
+              />
+              <Details
+                title={t('merchant.section.bank')}
+                rows={[
+                  [t('merchant.bank'), merchant.bank.name],
+                  [t('merchant.mfo'), merchant.bank.mfo],
+                  [t('merchant.account'), merchant.bank.account],
+                ]}
+              />
+              <Details
+                title={t('merchant.section.contract')}
+                rows={[
+                  [t('merchant.contract'), merchant.contract.number],
+                  [t('merchant.contractDate'), merchant.contract.date],
+                  [t('merchant.tariff'), t('merchant.tariff.value', { tariff: merchant.tariff })],
+                ]}
+              />
+              <Details
+                title={t('merchant.section.owner')}
+                rows={[
+                  [t('merchant.owner'), merchant.owner.name],
+                  [t('merchant.phone'), formatPhone(merchant.owner.phone)],
+                  [t('login.username'), merchant.owner.login],
+                ]}
+              />
             </div>
-          )}
-        </section>
-
-        <div className="flex flex-col gap-4">
-          <Details
-            title={t('merchant.section.shop')}
-            rows={[
-              [t('merchant.description'), tl(merchant.description) || '—'],
-              [t('merchant.phone'), formatPhone(merchant.phone)],
-            ]}
-          />
-          <Details
-            title={t('merchant.section.legal')}
-            rows={[
-              [t('merchant.company'), merchant.legal.company],
-              [t('merchants.inn'), merchant.legal.inn],
-              [t('merchant.director'), merchant.legal.director],
-              [t('merchant.address'), merchant.legal.address],
-            ]}
-          />
-          <Details
-            title={t('merchant.section.bank')}
-            rows={[
-              [t('merchant.bank'), merchant.bank.name],
-              [t('merchant.mfo'), merchant.bank.mfo],
-              [t('merchant.account'), merchant.bank.account],
-            ]}
-          />
-          <Details
-            title={t('merchant.section.contract')}
-            rows={[
-              [t('merchant.contract'), merchant.contract.number],
-              [t('merchant.contractDate'), merchant.contract.date],
-              [t('merchant.tariff'), t('merchant.tariff.value', { tariff: merchant.tariff })],
-            ]}
-          />
-          <Details
-            title={t('merchant.section.owner')}
-            rows={[
-              [t('merchant.owner'), merchant.owner.name],
-              [t('merchant.phone'), formatPhone(merchant.owner.phone)],
-              [t('login.username'), merchant.owner.login],
-            ]}
-          />
-        </div>
-      </div>
+          </div>
+        </>
+      )}
 
       {editingLook && (
         <MerchantLookModal merchant={merchant} onClose={() => setEditingLook(false)} />

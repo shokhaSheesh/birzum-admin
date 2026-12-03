@@ -16,9 +16,11 @@ import {
   monthlyOfApp,
   type LoanAppEvent,
 } from '@/entities/microloans/applications'
+import { loansStore } from '@/entities/microloans/loans'
 import { loanProductsStore } from '@/entities/microloans/products'
 import { brandClientPath, brandLoanPath, brandPath, type Brand } from '@/shared/config/workspaces'
 import { useI18n } from '@/shared/i18n/useI18n'
+import { LoanDocumentsCard } from '@/features/documents/components/LoanDocuments'
 import { cn } from '@/shared/lib/cn'
 import { formatDateTime, formatSum, groupDigits } from '@/shared/lib/format'
 import { formatPhone } from '@/shared/lib/phone'
@@ -84,6 +86,7 @@ export function LoanApplicationPage({ brand }: { brand: Brand }) {
   const navigate = useNavigate()
   const { id } = useParams()
   const app = loanApplicationsStore.useAll().find((item) => item.id === id && item.brand === brand)
+  const loans = loansStore.useAll()
   const product = loanProductsStore.useAll().find((p) => p.id === app?.productId)
 
   const back = (
@@ -284,6 +287,11 @@ export function LoanApplicationPage({ brand }: { brand: Brand }) {
               ]}
             />
           </section>
+          <LoanDocumentsCard
+            brand={brand}
+            app={app}
+            loan={loans.find((item) => item.applicationId === app.id)}
+          />
           <section className={card}>
             <h2 className="font-bold">{t('loanApp.told')}</h2>
             <p className="-mt-2 text-sm text-ink-muted">{t('loanApp.told.hint')}</p>

@@ -1,4 +1,5 @@
 import type { DebtCase, DebtStatus } from '@/entities/collections/debtCases'
+import type { Workspace } from '@/shared/config/workspaces'
 import type { NextCallState } from './rows'
 
 /**
@@ -26,6 +27,9 @@ export type BoardRow = {
   lastNote?: { text: string; at: Date }
   operatorName?: string
   nextCallState: NextCallState
+  /** Hard collection: the field collector and the next visit's state. */
+  collectorName?: string
+  nextVisitState?: NextCallState
   openedAt: Date
   href: string
 }
@@ -43,6 +47,8 @@ export type DebtTarget = {
     update: (id: string, patch: Partial<DebtCase>) => void
   }
   operators: { id: string; name: string }[]
+  /** Whose collection settings apply (the Hard threshold). Birzum when not given. */
+  workspace?: Workspace
 }
 
 export type MoveHandler = (row: BoardRow, to: DebtStatus) => void

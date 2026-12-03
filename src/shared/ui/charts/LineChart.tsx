@@ -53,6 +53,7 @@ export function LineChart({
   now,
   label,
   legend = 'total',
+  format = formatSum,
 }: {
   buckets: Bucket[]
   series: LineSeries[]
@@ -60,6 +61,8 @@ export function LineChart({
   label: string
   /** What the legend shows next to each series: the sum over the period, or the latest value. */
   legend?: 'total' | 'last'
+  /** How a value is written in the legend and on hover; money by default. */
+  format?: (value: number) => string
 }) {
   const { t, lang } = useI18n()
   const [hovered, setActive] = useState<number | null>(null)
@@ -103,7 +106,7 @@ export function LineChart({
             <li key={s.key} className="flex items-center gap-2">
               <span className="h-0.5 w-4 rounded-full" style={{ background: s.color }} />
               <span className="text-ink-muted">{s.label}</span>
-              <span className="font-semibold tabular-nums">{formatSum(total)}</span>
+              <span className="font-semibold tabular-nums">{format(total)}</span>
             </li>
           )
         })}
@@ -185,7 +188,7 @@ export function LineChart({
                     <span className="size-2 rounded-full" style={{ background: s.color }} />
                     <span className="text-ink-muted">{s.label}</span>
                     <span className="ml-auto pl-3 font-semibold tabular-nums">
-                      {s.values[active] === null ? '—' : formatSum(s.values[active]!)}
+                      {s.values[active] === null ? '—' : format(s.values[active]!)}
                     </span>
                   </span>
                 ))}
@@ -198,7 +201,7 @@ export function LineChart({
                 key={i}
                 type="button"
                 aria-label={`${bucketName(bucket, lang)}: ${series
-                  .map((s) => `${s.label} ${s.values[i] === null ? '—' : formatSum(s.values[i]!)}`)
+                  .map((s) => `${s.label} ${s.values[i] === null ? '—' : format(s.values[i]!)}`)
                   .join(', ')}`}
                 onMouseEnter={() => setActive(i)}
                 onFocus={() => setActive(i)}

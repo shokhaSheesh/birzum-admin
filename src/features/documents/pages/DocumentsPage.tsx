@@ -1,15 +1,23 @@
-import { Download, FileText, Upload } from 'lucide-react'
-import { useRef } from 'react'
+import { ChevronRight, Download, FileText, Upload } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { currentVersions, templatesStore, type DocTemplate } from '@/entities/documents/templates'
 import { documentsStore, type DocFile, type LegalDoc } from '@/entities/documents/documents'
 import { useAdmin } from '@/entities/session/session'
 import { LANGS, type Lang } from '@/shared/i18n/dictionaries'
-import { WORKSPACE_INFO, type Workspace } from '@/shared/config/workspaces'
+import {
+  templatePath,
+  WORKSPACE_INFO,
+  type Brand,
+  type Workspace,
+} from '@/shared/config/workspaces'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { formatDate } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/Button'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
+import { UnderlineTabs } from '@/shared/ui/UnderlineTabs'
 import { logAction } from '@/entities/audit/audit'
 
 const MAX_MB = 10
@@ -21,42 +29,121 @@ const sizeOf = (bytes: number) =>
 /**
  * An app's legal documents (Birzum's three, or a microloan brand's offer and privacy policy),
  * each as one PDF per language. The app links to these, so there is nothing to add or delete:
- * only upload or replace a file.
+ * only upload or replace a file. A brand also has «Shablonlar»: the documents filled in for every
+ * borrower (Axborot varaqasi, Individual shartnoma).
  */
 export function DocumentsPage({ app = 'birzum' }: { app?: Workspace }) {
   const { t } = useI18n()
+  const [params, setParams] = useSearchParams()
   const docs = documentsStore.useAll().filter((doc) => doc.app === app)
+  const tab = app !== 'birzum' && params.get('tab') === 'templates' ? 'templates' : 'files'
 
   return (
     <div className="mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-8 lg:px-8">
       <PageHeader title={t('nav.documents')} />
-      <div className="flex flex-col gap-4">
-        {docs.map((doc) => (
-          <section
-            key={doc.id}
-            className="flex flex-col gap-4 rounded-card border border-line bg-canvas p-5"
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-control bg-surface text-brand">
-                <FileText size={22} />
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col">
-                <h2 className="text-lg font-bold">{t(`document.${doc.doc}`)}</h2>
-                <p className="text-sm text-ink-muted">
-                  {t('document.usedIn')}:{' '}
-                  {doc.usedIn.map((place) => t(`document.place.${place}`)).join(', ')}
-                </p>
+      {app !== 'birzum' && (
+        <UnderlineTabs
+          label={t('nav.documents')}
+          options={[
+            { value: 'files' as const, label: t('tpl.tab.files') },
+            { value: 'templates' as const, label: t('tpl.tab.templates') },
+          ]}
+          value={tab}
+          onChange={(value) =>
+            setParams(value === 'templates' ? { tab: 'templates' } : {}, { replace: true })
+          }
+        />
+      )}
+      {tab === 'templates' && app !== 'birzum' ? (
+        <TemplatesList brand={app} />
+      ) : (
+        <div className="flex flex-col gap-4">
+          {docs.map((doc) => (
+            <section
+              key={doc.id}
+              className="flex flex-col gap-4 rounded-card border border-line bg-canvas p-5"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-control bg-surface text-brand">
+                  <FileText size={22} />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <h2 className="text-lg font-bold">{t(`document.${doc.doc}`)}</h2>
+                  <p className="text-sm text-ink-muted">
+                    {t('document.usedIn')}:{' '}
+                    {doc.usedIn.map((place) => t(`document.place.${place}`)).join(', ')}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              {LANGS.map((lang) => (
-                <FileSlot key={lang} doc={doc} lang={lang} file={doc.files[lang]} />
-              ))}
-            </div>
-          </section>
+              <div className="grid gap-3 md:grid-cols-2">
+                {LANGS.map((lang) => (
+                  <FileSlot key={lang} doc={doc} lang={lang} file={doc.files[lang]} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A brand's document templates, each with the version in force and what is waiting. */
+function TemplatesList({ brand }: { brand: Brand }) {
+  const { t } = useI18n()
+  const [today] = useState(() => new Date())
+  const templates = templatesStore.useAll().filter((item) => item.brand === brand)
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-ink-muted">{t('tpl.list.hint')}</p>
+      {templates.map((template) => (
+        <TemplateRow key={template.id} template={template} today={today} />
+      ))}
+    </div>
+  )
+}
+
+function TemplateRow({ template, today }: { template: DocTemplate; today: Date }) {
+  const { t } = useI18n()
+  const { current, upcoming } = currentVersions(template, today)
+  return (
+    <Link
+      to={templatePath(template.brand, template.id)}
+      className="flex flex-wrap items-center gap-4 rounded-card border border-line bg-canvas p-5 hover:bg-surface/60"
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-control bg-surface text-brand">
+        <FileText size={22} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-bold">{t(`tpl.kind.${template.kind}`)}</h2>
+          <StatusBadge tone="success">
+            {t('tpl.version.inForce', { n: String(current.n) })}
+          </StatusBadge>
+          {upcoming && (
+            <StatusBadge tone="info">
+              {t('tpl.version.upcoming', {
+                n: String(upcoming.n),
+                date: formatDate(upcoming.effectiveFrom),
+              })}
+            </StatusBadge>
+          )}
+          {template.draft && <StatusBadge tone="warning">{t('tpl.draft')}</StatusBadge>}
+        </div>
+        <p className="text-sm text-ink-muted">
+          {t(`tpl.place.${template.kind}`)} ·{' '}
+          {t('tpl.version.from', { date: formatDate(current.effectiveFrom) })}
+        </p>
+      </div>
+      <div className="flex gap-1.5">
+        {LANGS.map((lang) => (
+          <StatusBadge key={lang} tone={current.content[lang] ? 'neutral' : 'warning'}>
+            {lang.toUpperCase() + (current.content[lang] ? '' : ` · ${t('tpl.lang.none')}`)}
+          </StatusBadge>
         ))}
       </div>
-    </div>
+      <ChevronRight size={20} className="text-ink-subtle" />
+    </Link>
   )
 }
 

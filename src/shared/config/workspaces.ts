@@ -35,3 +35,7 @@ export const brandLoanPath = (brand: Brand, id: string) => brandPath(brand, `loa
 
 /** A microloan client's page within its brand. */
 export const brandClientPath = (brand: Brand, id: string) => brandPath(brand, `customers/${id}`)
+
+/** A brand's document template editor (Axborot varaqasi, Individual shartnoma). */
+export const templatePath = (brand: Brand, id: string) =>
+  brandPath(brand, `documents/templates/${id}`)

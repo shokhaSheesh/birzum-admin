@@ -1,5 +1,5 @@
 import { Columns3, PhoneCall, RotateCcw, Rows3, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AGE_BUCKETS, ageBucketOf, type AgeBucket } from '@/entities/clients/debt'
 import {
@@ -77,6 +77,8 @@ export function DebtsView({
   searchPlaceholder,
   onMove,
   onCall,
+  actions,
+  tabs,
 }: {
   title: string
   rows: BoardRow[]
@@ -91,6 +93,10 @@ export function DebtsView({
   searchPlaceholder: string
   onMove: MoveHandler
   onCall: (row: BoardRow) => void
+  /** Buttons beside the title. */
+  actions?: ReactNode
+  /** Under the title, e.g. Birzum's Soft / Hard collection tabs. */
+  tabs?: ReactNode
 }) {
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -217,7 +223,8 @@ export function DebtsView({
 
   return (
     <div className="mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-8 lg:px-8">
-      <PageHeader title={title} />
+      <PageHeader title={title} actions={actions} />
+      {tabs}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard

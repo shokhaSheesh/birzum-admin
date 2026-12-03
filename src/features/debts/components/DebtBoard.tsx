@@ -1,20 +1,15 @@
-import { CalendarClock, MessageSquareText } from 'lucide-react'
+import { CalendarClock, MapPin, MessageSquareText } from 'lucide-react'
 import { useState, type DragEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { initialsOfName } from '@/entities/admins/admins'
-import {
-  AUTO_STATUSES,
-  CRITICAL_DAYS,
-  DEBT_STATUSES,
-  DEBT_TONES,
-  type DebtStatus,
-} from '@/entities/collections/debtCases'
+import { CRITICAL_DAYS, type DebtStatus } from '@/entities/collections/debtCases'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { cn } from '@/shared/lib/cn'
 import { formatDateTime, formatSum } from '@/shared/lib/format'
 import { formatPhone } from '@/shared/lib/phone'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import type { BoardRow } from '../lib/board'
+import { SOFT_BOARD, type BoardKind } from '../lib/boardKinds'
 
 const DOTS: Record<'success' | 'warning' | 'danger' | 'info' | 'neutral', string> = {
   success: 'bg-success',
@@ -26,24 +21,28 @@ const DOTS: Record<'success' | 'warning' | 'danger' | 'info' | 'neutral', string
 
 /**
  * The debts as columns, one per status. A card is dragged to another column to move it; the
- * status modal then asks why. Yangi qarz and Yopildi are the system's, so nothing lands there.
+ * status modal then asks why. The system's columns (Yangi qarz, Hardga oʻtdi, Yopildi) take no
+ * drops.
  */
-export function DebtBoard({
+export function DebtBoard<S extends string = DebtStatus>({
   rows,
   onMove,
+  kind = SOFT_BOARD as unknown as BoardKind<S>,
 }: {
   rows: BoardRow[]
-  onMove: (row: BoardRow, to: DebtStatus) => void
+  onMove: (row: BoardRow, to: S) => void
+  kind?: BoardKind<S>
 }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [dragging, setDragging] = useState<BoardRow | null>(null)
-  const [over, setOver] = useState<DebtStatus | null>(null)
+  const [over, setOver] = useState<S | null>(null)
+  const label = (status: S) => t(`${kind.labels}.${status}` as Parameters<typeof t>[0])
 
-  const canDrop = (status: DebtStatus) =>
-    !!dragging && status !== dragging.file.status && !AUTO_STATUSES.includes(status)
+  const canDrop = (status: S) =>
+    !!dragging && status !== kind.statusOf(dragging) && !kind.auto.includes(status)
 
-  const drop = (status: DebtStatus) => (e: DragEvent) => {
+  const drop = (status: S) => (e: DragEvent) => {
     e.preventDefault()
     if (dragging && canDrop(status)) onMove(dragging, status)
     setDragging(null)
@@ -52,15 +51,15 @@ export function DebtBoard({
 
   return (
     <div className="flex gap-3 overflow-x-auto px-4 pb-4">
-      {DEBT_STATUSES.map((status) => {
-        const cards = rows.filter((row) => row.file.status === status)
+      {kind.statuses.map((status) => {
+        const cards = rows.filter((row) => kind.statusOf(row) === status)
         const sum = cards.reduce((total, row) => total + row.overdue, 0)
-        const auto = AUTO_STATUSES.includes(status)
+        const auto = kind.auto.includes(status)
         const target = canDrop(status)
         return (
           <section
             key={status}
-            aria-label={t(`debts.status.${status}`)}
+            aria-label={label(status)}
             onDragOver={(e) => {
               if (!target) return
               e.preventDefault()
@@ -70,16 +69,14 @@ export function DebtBoard({
             onDrop={drop(status)}
             className={cn(
               'flex w-72 shrink-0 flex-col rounded-card bg-surface transition-colors',
-              dragging && !target && status !== dragging.file.status && 'opacity-50',
+              dragging && !target && status !== kind.statusOf(dragging) && 'opacity-50',
               over === status && 'bg-navy-200 ring-2 ring-brand',
             )}
           >
             <header className="flex flex-col gap-0.5 px-3 pt-3 pb-2">
               <div className="flex items-center gap-2">
-                <span className={cn('size-2 shrink-0 rounded-full', DOTS[DEBT_TONES[status]])} />
-                <h3 className="min-w-0 flex-1 truncate text-sm font-bold">
-                  {t(`debts.status.${status}`)}
-                </h3>
+                <span className={cn('size-2 shrink-0 rounded-full', DOTS[kind.tones[status]])} />
+                <h3 className="min-w-0 flex-1 truncate text-sm font-bold">{label(status)}</h3>
                 <span className="text-sm font-semibold text-ink-muted tabular-nums">
                   {cards.length}
                 </span>
@@ -96,7 +93,10 @@ export function DebtBoard({
                 </li>
               )}
               {cards.map((row) => {
-                const closed = status === 'closed'
+                const closed = row.file.status === 'closed'
+                const next = kind.next(row)
+                const person = kind.person(row)
+                const NextIcon = next?.icon === 'visit' ? MapPin : CalendarClock
                 return (
                   <li key={row.file.id}>
                     <article
@@ -146,21 +146,21 @@ export function DebtBoard({
                         <span className="truncate text-xs text-ink-muted">{row.ref}</span>
                       </div>
                       <p className="truncate text-xs text-ink-muted">{row.sub}</p>
-                      {row.file.nextCall && row.nextCallState !== 'none' && (
+                      {next && (
                         <p
                           className={cn(
                             'flex items-center gap-1.5 text-xs font-medium tabular-nums',
-                            row.nextCallState === 'missed'
+                            next.state === 'missed'
                               ? 'text-danger'
-                              : row.nextCallState === 'today'
+                              : next.state === 'today'
                                 ? 'text-brand'
                                 : 'text-ink-muted',
                           )}
                         >
-                          <CalendarClock size={14} className="shrink-0" />
-                          {row.nextCallState === 'missed'
-                            ? t('debts.next.missed', { at: formatDateTime(row.file.nextCall.at) })
-                            : formatDateTime(row.file.nextCall.at)}
+                          <NextIcon size={14} className="shrink-0" />
+                          {next.state === 'missed'
+                            ? t('debts.next.missed', { at: formatDateTime(next.at) })
+                            : formatDateTime(next.at)}
                         </p>
                       )}
                       {row.lastNote && (
@@ -170,15 +170,17 @@ export function DebtBoard({
                         </p>
                       )}
                       <div className="flex items-center gap-1.5 text-xs text-ink-muted">
-                        {row.operatorName ? (
+                        {person ? (
                           <>
                             <span className="grid size-5 place-items-center rounded-full bg-navy-200 text-[10px] font-bold text-brand">
-                              {initialsOfName(row.operatorName)}
+                              {initialsOfName(person)}
                             </span>
-                            <span className="truncate">{row.operatorName}</span>
+                            <span className="truncate">{person}</span>
                           </>
                         ) : (
-                          <span className="text-warning">{t('debts.operator.none')}</span>
+                          <span className="text-warning">
+                            {t(kind.personNone as Parameters<typeof t>[0])}
+                          </span>
                         )}
                       </div>
                     </article>

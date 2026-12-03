@@ -1,12 +1,18 @@
 import { useEffect } from 'react'
+import { hardAfterDays, useHardAfterDays } from '@/entities/collections/collectionSettings'
 import {
+  closedFile,
   operatorsOf,
+  reopenedFile,
+  stagedBy,
   statusAfterCall,
   SYSTEM_ACTOR,
+  withHardSamples,
   type DebtCase,
   type DebtStatus,
   type StatusChange,
 } from '@/entities/collections/debtCases'
+import { loanClientsStore } from '@/entities/microloans/loanClients'
 import { loanContactsStore } from '@/entities/microloans/loanContacts'
 import { lateOf, loansStore, type Loan } from '@/entities/microloans/loans'
 import type { Brand } from '@/shared/config/workspaces'
@@ -14,8 +20,8 @@ import { addDays, startOfDay } from '@/shared/lib/dates'
 import { createStore } from '@/shared/lib/createStore'
 
 /**
- * The collectors' file on one late loan of Fortuna or Vodiy: the same statuses and rules as
- * Birzum's Qarzdorlar. The system opens it when a payment is missed, closes it when nothing is late
+ * The collectors' file on one late loan of Fortuna or Vodiy: the same statuses, stages (Soft calls,
+ * Hard field visits) and rules as Birzum's Qarzdorlar, with the brand's own Hard threshold. The system opens it when a payment is missed, closes it when nothing is late
  * any more, and reopens the same file if the loan goes late again. `clientId` is the borrower's
  * client id in the brand (`fortuna-<passport>`).
  */
@@ -42,23 +48,11 @@ function synced(files: LoanDebt[], loans: Loan[], today: Date) {
         })
       } else if (file.status === 'closed') {
         changed = true
-        next[next.indexOf(file)] = {
-          ...file,
-          status: 'new',
-          history: [...file.history, { at: today, by: SYSTEM_ACTOR, from: 'closed', to: 'new' }],
-        }
+        next[next.indexOf(file)] = reopenedFile(file, today)
       }
     } else if (file && file.status !== 'closed') {
       changed = true
-      next[next.indexOf(file)] = {
-        ...file,
-        status: 'closed',
-        nextCall: undefined,
-        history: [
-          ...file.history,
-          { at: today, by: SYSTEM_ACTOR, from: file.status, to: 'closed' },
-        ],
-      }
+      next[next.indexOf(file)] = closedFile(file, today)
     }
   }
   return changed ? next : files
@@ -138,15 +132,55 @@ function seed(): LoanDebt[] {
   return files
 }
 
-export const loanDebtsStore = createStore<LoanDebt>(seed())
+/** Each brand's Soft → Hard moves, by its own threshold and the day each loan went late. */
+function staged(files: LoanDebt[], loans: Loan[], today: Date, days: Record<Brand, number>) {
+  const byId = new Map(loans.map((loan) => [loan.id, loan]))
+  let out = files
+  for (const brand of ['fortuna', 'vodiy'] as const) {
+    const own = out.filter((file) => file.brand === brand)
+    const moved = stagedBy(own, today, days[brand], (file) => byId.get(file.id)?.overdueSince)
+    if (moved !== own) {
+      const map = new Map(moved.map((file) => [file.id, file]))
+      out = out.map((file) => map.get(file.id) ?? file)
+    }
+  }
+  return out
+}
 
-/** The system's opening and closing, run whenever the loans change. */
+function seeded() {
+  const today = new Date()
+  const loans = loansStore.getAll()
+  const clients = new Map(loanClientsStore.getAll().map((client) => [client.id, client]))
+  const files = staged(seed(), loans, today, {
+    fortuna: hardAfterDays('fortuna'),
+    vodiy: hardAfterDays('vodiy'),
+  })
+  const addressOf = (file: LoanDebt) => clients.get(file.clientId)?.address ?? '—'
+  return (['fortuna', 'vodiy'] as const).flatMap((brand) =>
+    withHardSamples(
+      files.filter((file) => file.brand === brand),
+      today,
+      operatorsOf(brand),
+      addressOf,
+    ),
+  )
+}
+
+export const loanDebtsStore = createStore<LoanDebt>(seeded())
+
+/**
+ * The system's opening, closing and Soft → Hard moves, run whenever the loans or a brand's Hard
+ * threshold change.
+ */
 export function useSyncedLoanDebts(today: Date) {
   const loans = loansStore.useAll()
   const files = loanDebtsStore.useAll()
+  const fortuna = useHardAfterDays('fortuna')
+  const vodiy = useHardAfterDays('vodiy')
   useEffect(() => {
-    const next = synced(loanDebtsStore.getAll(), loans, today)
-    if (next !== loanDebtsStore.getAll()) loanDebtsStore.replaceAll(next)
-  }, [loans, today])
+    const current = loanDebtsStore.getAll()
+    const next = staged(synced(current, loans, today), loans, today, { fortuna, vodiy })
+    if (next !== current) loanDebtsStore.replaceAll(next)
+  }, [loans, today, fortuna, vodiy])
   return files
 }
