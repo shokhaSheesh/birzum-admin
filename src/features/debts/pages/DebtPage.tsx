@@ -1,8 +1,16 @@
-import { ArrowLeft, ArrowRight, CalendarClock, PhoneCall, Shuffle, UserRound } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  CalendarClock,
+  MapPin,
+  PhoneCall,
+  Shuffle,
+  UserRound,
+} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fullName, initialsOf } from '@/entities/clients/clients'
-import { CRITICAL_DAYS, DEBT_TONES } from '@/entities/collections/debtCases'
+import { CRITICAL_DAYS, stageOf } from '@/entities/collections/debtCases'
 import { applicationPath, clientPath, debtPath, merchantPath, ROUTES } from '@/shared/config/routes'
 import { useI18n } from '@/shared/i18n/useI18n'
 import { cn } from '@/shared/lib/cn'
@@ -22,6 +30,14 @@ import {
   NextCallModal,
   OperatorModal,
 } from '../components/DebtDialogs'
+import {
+  CollectorModal,
+  HardStatusModal,
+  NextVisitModal,
+  StageModal,
+  VisitModal,
+} from '../components/HardDialogs'
+import { HardSideCards, HistoryCard, StageBadges, VisitsCard } from '../components/DebtFileParts'
 import { birzumTarget, saveBirzumCall, useDebtRows } from '../lib/rows'
 
 const card = 'flex flex-col gap-4 rounded-card border border-line bg-canvas p-5'
@@ -50,6 +66,18 @@ function CardHead({ title, action }: { title: string; action?: ReactNode }) {
 
 const link = 'text-brand underline-offset-2 hover:underline'
 
+type Modal =
+  | null
+  | 'call'
+  | 'status'
+  | 'next'
+  | 'operator'
+  | 'visit'
+  | 'hardStatus'
+  | 'nextVisit'
+  | 'collector'
+  | 'stage'
+
 /**
  * One late nasiya's file: what is owed and since when, every call and status change, the next
  * call and who is in charge. Everything that changes it opens a small modal.
@@ -61,12 +89,14 @@ export function DebtPage() {
   const [today] = useState(() => new Date())
   const rows = useDebtRows(today)
   const row = rows.find((item) => item.file.id === id)
-  const [modal, setModal] = useState<null | 'call' | 'status' | 'next' | 'operator'>(null)
+  const [modal, setModal] = useState<Modal>(null)
 
   const back = (
     <button
       type="button"
-      onClick={() => navigate(ROUTES.debts)}
+      onClick={() =>
+        navigate(row && stageOf(row.file) === 'hard' ? `${ROUTES.debts}?stage=hard` : ROUTES.debts)
+      }
       className="flex items-center gap-1.5 self-start text-sm font-semibold text-ink-muted hover:text-ink"
     >
       <ArrowLeft size={18} />
@@ -89,8 +119,8 @@ export function DebtPage() {
     (item) =>
       item.client.id === client.id && item.file.id !== file.id && item.file.status !== 'closed',
   )
-  const history = [...file.history].reverse()
   const target = birzumTarget(fullName(client), file.id)
+  const hard = stageOf(file) === 'hard'
 
   return (
     <div className="mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-8 lg:px-8">
@@ -101,9 +131,7 @@ export function DebtPage() {
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">{fullName(client)}</h1>
-            <StatusBadge tone={DEBT_TONES[file.status]}>
-              {t(`debts.status.${file.status}`)}
-            </StatusBadge>
+            <StageBadges file={file} />
             {!closed && late.days >= CRITICAL_DAYS && (
               <StatusBadge tone="danger">{t('debts.critical')}</StatusBadge>
             )}
@@ -115,14 +143,32 @@ export function DebtPage() {
         </div>
         {!closed && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setModal('status')}>
+            <Button size="sm" variant="ghost" onClick={() => setModal('stage')}>
+              <ArrowLeftRight size={18} />
+              {t(hard ? 'hard.stage.toSoft' : 'hard.stage.toHard')}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setModal(hard ? 'hardStatus' : 'status')}
+            >
               <Shuffle size={18} />
               {t('debts.status.change')}
             </Button>
-            <Button size="sm" onClick={() => setModal('call')}>
+            <Button
+              size="sm"
+              variant={hard ? 'secondary' : 'primary'}
+              onClick={() => setModal('call')}
+            >
               <PhoneCall size={18} />
               {t('contact.call')}
             </Button>
+            {hard && (
+              <Button size="sm" onClick={() => setModal('visit')}>
+                <MapPin size={18} />
+                {t('hard.visit.add')}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -154,19 +200,34 @@ export function DebtPage() {
             term: String(late.progress.items.length),
           })}
         />
-        <StatCard
-          label={t('debts.nextCall')}
-          value={file.nextCall && !closed ? formatDateTime(file.nextCall.at) : '—'}
-          hint={
-            row.nextCallState === 'missed'
-              ? t('debts.next.missedShort')
-              : (file.nextCall?.note ?? undefined)
-          }
-        />
+        {hard ? (
+          <StatCard
+            label={t('hard.nextVisit')}
+            value={file.nextVisit && !closed ? formatDateTime(file.nextVisit.at) : '—'}
+            hint={
+              row.nextVisitState === 'missed'
+                ? t('debts.next.missedShort')
+                : file.nextVisit
+                  ? t(`hard.place.${file.nextVisit.place}`)
+                  : undefined
+            }
+          />
+        ) : (
+          <StatCard
+            label={t('debts.nextCall')}
+            value={file.nextCall && !closed ? formatDateTime(file.nextCall.at) : '—'}
+            hint={
+              row.nextCallState === 'missed'
+                ? t('debts.next.missedShort')
+                : (file.nextCall?.note ?? undefined)
+            }
+          />
+        )}
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-6">
+          <VisitsCard file={file} />
           <section className="flex flex-col rounded-card border border-line bg-canvas">
             <div className="flex items-center justify-between gap-3 px-5 pt-5">
               <h2 className="text-lg font-bold">{t('debts.calls')}</h2>
@@ -175,36 +236,20 @@ export function DebtPage() {
             <ContactLog contacts={row.contacts} today={today} owing={!closed} />
           </section>
 
-          <section className={card}>
-            <CardHead title={t('debts.history')} />
-            <ol className="flex flex-col">
-              {history.map((entry, i) => (
-                <li key={i} className="flex gap-3 pb-4 last:pb-0">
-                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-ink-subtle" />
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-                      {entry.from && (
-                        <>
-                          <span className="text-ink-muted">{t(`debts.status.${entry.from}`)}</span>
-                          <ArrowRight size={14} className="text-ink-subtle" />
-                        </>
-                      )}
-                      <span>{t(`debts.status.${entry.to}`)}</span>
-                    </p>
-                    {entry.comment && <p className="text-sm">{entry.comment}</p>}
-                    <p className="text-sm text-ink-muted">
-                      {formatDateTime(entry.at)} · {entry.by}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <HistoryCard file={file} />
 
           <ScheduleCard items={late.progress.items} remaining={late.remaining} />
         </div>
 
         <aside className="flex flex-col gap-6">
+          <HardSideCards
+            file={file}
+            collectorName={row.collectorName}
+            nextVisitState={row.nextVisitState}
+            onCollector={() => setModal('collector')}
+            onNextVisit={() => setModal('nextVisit')}
+          />
+
           <section className={card}>
             <CardHead
               title={t('debts.operator')}
@@ -222,7 +267,7 @@ export function DebtPage() {
             </p>
           </section>
 
-          {!closed && (
+          {!closed && !hard && (
             <section className={card}>
               <CardHead
                 title={t('debts.nextCall')}
@@ -346,6 +391,32 @@ export function DebtPage() {
       )}
       {modal === 'operator' && (
         <OperatorModal file={file} target={target} onClose={() => setModal(null)} />
+      )}
+      {modal === 'visit' && (
+        <VisitModal
+          file={file}
+          target={target}
+          homeAddress={client.address}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'hardStatus' && (
+        <HardStatusModal file={file} target={target} onClose={() => setModal(null)} />
+      )}
+      {modal === 'nextVisit' && (
+        <NextVisitModal file={file} target={target} onClose={() => setModal(null)} />
+      )}
+      {modal === 'collector' && (
+        <CollectorModal file={file} target={target} onClose={() => setModal(null)} />
+      )}
+      {modal === 'stage' && (
+        <StageModal
+          file={file}
+          target={target}
+          to={hard ? 'soft' : 'hard'}
+          days={late.days}
+          onClose={() => setModal(null)}
+        />
       )}
     </div>
   )

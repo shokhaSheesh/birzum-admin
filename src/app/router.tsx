@@ -18,12 +18,14 @@ import { BroadcastsPage } from '@/features/broadcasts/pages/BroadcastsPage'
 import { BrandsPage } from '@/features/catalog/pages/BrandsPage'
 import { CategoriesPage } from '@/features/catalog/pages/CategoriesPage'
 import { DocumentsPage } from '@/features/documents/pages/DocumentsPage'
+import { TemplatePage } from '@/features/documents/pages/TemplatePage'
 import { FaqPage } from '@/features/faq/pages/FaqPage'
 import { BrandContactsPage } from '@/features/microloans/pages/BrandContactsPage'
 import { LoanDashboardPage } from '@/features/microloans/pages/LoanDashboardPage'
 import { AnalyticsPage } from '@/features/analytics/pages/AnalyticsPage'
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
+import { MerchantAnalyticsPage } from '@/features/merchants/pages/MerchantAnalyticsPage'
 import { MerchantDetailPage } from '@/features/merchants/pages/MerchantDetailPage'
 import { MerchantsPage } from '@/features/merchants/pages/MerchantsPage'
 import { ProductDetailPage } from '@/features/products/pages/ProductDetailPage'
@@ -65,6 +67,7 @@ const DESIGNED: string[] = [
   ROUTES.customers,
   ROUTES.collections,
   ROUTES.merchants,
+  ROUTES.merchantAnalytics,
   ROUTES.reviews,
   ROUTES.merchantRoles,
   ROUTES.support,
@@ -104,6 +107,10 @@ function brandRoutes(brand: Brand) {
     },
     { path: brandPath(brand, 'faq'), element: <FaqPage key={brand} app={brand} /> },
     { path: brandPath(brand, 'documents'), element: <DocumentsPage key={brand} app={brand} /> },
+    {
+      path: brandPath(brand, 'documents/templates/:id'),
+      element: <TemplatePage key={brand} brand={brand} />,
+    },
     {
       path: brandPath(brand, 'contacts'),
       element: <BrandContactsPage key={brand} brand={brand} />,
@@ -176,6 +183,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.debts, element: <DebtsPage /> },
           { path: ROUTES.debt, element: <DebtPage /> },
           { path: ROUTES.merchants, element: <MerchantsPage /> },
+          { path: ROUTES.merchantAnalytics, element: <MerchantAnalyticsPage /> },
           { path: ROUTES.merchant, element: <MerchantDetailPage /> },
           { path: ROUTES.reviews, element: <ReviewsPage /> },
           { path: ROUTES.merchantRoles, element: <MerchantRolesPage /> },

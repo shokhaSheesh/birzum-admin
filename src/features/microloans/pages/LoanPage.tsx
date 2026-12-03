@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, CircleAlert, FileText, PhoneCall } from 'lucide-react'
+import { ArrowLeft, ChevronRight, CircleAlert, PhoneCall } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { loanApplicationsStore } from '@/entities/microloans/applications'
@@ -17,10 +17,10 @@ import { paymentsOf } from '@/entities/microloans/loanPayments'
 import { loanProductsStore } from '@/entities/microloans/products'
 import { brandClientPath, brandPath, loanAppPath, type Brand } from '@/shared/config/workspaces'
 import { useI18n } from '@/shared/i18n/useI18n'
+import { LoanDocumentsCard } from '@/features/documents/components/LoanDocuments'
 import { cn } from '@/shared/lib/cn'
 import { formatDate, formatDateTime, formatSum, groupDigits } from '@/shared/lib/format'
 import { formatPhone } from '@/shared/lib/phone'
-import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { StatCard } from '@/shared/ui/StatCard'
@@ -351,15 +351,8 @@ export function LoanPage({ brand }: { brand: Brand }) {
                 [t('loan.total'), formatSum(schedule.reduce((sum, item) => sum + item.amount, 0))],
               ]}
             />
-            <button
-              type="button"
-              onClick={() => toast(t('loan.pdf.sample'))}
-              className="flex h-10 items-center justify-center gap-2 rounded-control border border-line text-sm font-semibold text-brand hover:bg-surface"
-            >
-              <FileText size={18} />
-              {t('loan.pdf')}
-            </button>
           </section>
+          <LoanDocumentsCard brand={brand} app={app} loan={loan} />
           {app && (
             <Link
               to={loanAppPath(brand, app.id)}

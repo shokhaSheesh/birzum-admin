@@ -125,9 +125,11 @@ export const daysLate = (since: Date, today: Date) =>
   Math.round((startOfDay(today).getTime() - startOfDay(since).getTime()) / 86_400_000)
 
 // Invented sample payments, worked out from the sample arizalar up to the moment the samples
-// were made: everything due is paid, except the latest payment of a shopper marked late.
+// were made: everything due is paid, except the last one to three payments of a shopper marked late.
 // Replace with the API.
-const SAMPLED_AT = new Date(2026, 9, 16, 15)
+// Sample payments run up to the moment the page opens, so the late ones stay a believable few as
+// time passes (a fixed date made every running nasiya look late a month later).
+const SAMPLED_AT = new Date()
 
 function seed(): Payment[] {
   let state = 29
@@ -154,9 +156,11 @@ function seed(): Payment[] {
     const inApp = rand() < 0.35
     let paidSum = 0
 
+    // A late shopper misses the last one to three payments, so some are late long enough for Hard
+    const misses = 1 + (application.number % 3)
     dates.forEach((dueDate, i) => {
       const amount = application.monthlyPayment
-      const missed = !closedAt && client.late && i === dates.length - 1
+      const missed = !closedAt && client.late && i >= dates.length - misses
       if (missed) {
         // The card is tried on the day and every three days after
         for (let day = dueDate; day <= SAMPLED_AT; day = addDays(day, 3))

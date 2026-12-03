@@ -11,7 +11,12 @@ import { brandPath, type Brand } from '@/shared/config/workspaces'
 import { newId } from '@/shared/lib/createStore'
 import type { CallEntry } from '@/features/debts/components/DebtDialogs'
 import type { BoardRow, DebtTarget } from '@/features/debts/lib/board'
-import { nextCallStateOf, type NextCallState } from '@/features/debts/lib/rows'
+import {
+  newestNote,
+  nextCallStateOf,
+  nextVisitStateOf,
+  type NextCallState,
+} from '@/features/debts/lib/rows'
 
 export const loanDebtPath = (brand: Brand, id: string) => brandPath(brand, `debts/${id}`)
 
@@ -28,6 +33,8 @@ export type LoanDebtRow = {
   lastNote?: { text: string; at: Date }
   operatorName?: string
   nextCallState: NextCallState
+  collectorName?: string
+  nextVisitState: NextCallState
   openedAt: Date
 }
 
@@ -66,11 +73,14 @@ export function useLoanDebtRows(brand: Brand, today: Date) {
         days: daysLate(loan, today),
         progress: progressOf(loan),
         contacts: own,
-        lastNote: noted
-          ? { text: (noted.clientAnswer ?? noted.comment)!, at: noted.at }
-          : undefined,
+        lastNote: newestNote(
+          noted ? { text: (noted.clientAnswer ?? noted.comment)!, at: noted.at } : undefined,
+          file,
+        ),
         operatorName: admins.find((admin) => admin.id === file.operatorId)?.name,
         nextCallState: nextCallStateOf(file, today),
+        collectorName: admins.find((admin) => admin.id === file.collectorId)?.name,
+        nextVisitState: nextVisitStateOf(file, today),
         openedAt: file.history[0]?.at ?? today,
       })
     }
@@ -94,6 +104,8 @@ export const toLoanBoardRow = (brand: Brand, row: LoanDebtRow): BoardRow => ({
   lastNote: row.lastNote,
   operatorName: row.operatorName,
   nextCallState: row.nextCallState,
+  collectorName: row.collectorName,
+  nextVisitState: row.nextVisitState,
   openedAt: row.openedAt,
   href: loanDebtPath(brand, row.file.id),
 })
@@ -104,6 +116,7 @@ export const loanTarget = (brand: Brand, name: string, id: string): DebtTarget =
   section: 'mlOverdue',
   store: loanDebtsStore,
   operators: operatorsOf(brand),
+  workspace: brand,
 })
 
 /** Who can be called about a loan: the borrower, then their contacts. */

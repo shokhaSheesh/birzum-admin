@@ -29,13 +29,32 @@ export type DebtRow = {
   lastNote?: { text: string; at: Date }
   operatorName?: string
   nextCallState: NextCallState
+  /** Hard collection: the field collector and when the next visit is. */
+  collectorName?: string
+  nextVisitState: NextCallState
   openedAt: Date
+}
+
+/** Missed, today, later or none, for a file's next field visit. */
+export function nextVisitStateOf(file: DebtCase, today: Date): NextCallState {
+  if (!file.nextVisit || file.status === 'closed') return 'none'
+  if (file.nextVisit.at < today) return 'missed'
+  return file.nextVisit.at < addDays(startOfDay(today), 1) ? 'today' : 'later'
 }
 
 export function nextCallStateOf(file: DebtCase, today: Date): NextCallState {
   if (!file.nextCall || file.status === 'closed') return 'none'
   if (file.nextCall.at < today) return 'missed'
   return file.nextCall.at < addDays(startOfDay(today), 1) ? 'today' : 'later'
+}
+
+/** The newest of a call's note and, in Hard collection, the last visit's comment. */
+export function newestNote(call: { text: string; at: Date } | undefined, file: DebtCase) {
+  const visit = [...(file.visits ?? [])].reverse().find((item) => item.comment)
+  const fromVisit = visit ? { text: visit.comment!, at: visit.at } : undefined
+  if (!fromVisit) return call
+  if (!call) return fromVisit
+  return fromVisit.at > call.at ? fromVisit : call
 }
 
 /** The board's rows, kept in step with the system's opening and closing of files. */
@@ -65,11 +84,14 @@ export function useDebtRows(today: Date) {
         merchantName: merchants.find((item) => item.id === application.merchantId)?.name ?? '—',
         late: lateOf(application, payments, today),
         contacts: own,
-        lastNote: noted
-          ? { text: (noted.clientAnswer ?? noted.comment)!, at: noted.at }
-          : undefined,
+        lastNote: newestNote(
+          noted ? { text: (noted.clientAnswer ?? noted.comment)!, at: noted.at } : undefined,
+          file,
+        ),
         operatorName: admins.find((admin) => admin.id === file.operatorId)?.name,
         nextCallState: nextCallStateOf(file, today),
+        collectorName: admins.find((admin) => admin.id === file.collectorId)?.name,
+        nextVisitState: nextVisitStateOf(file, today),
         openedAt: file.history[0]?.at ?? today,
       })
     }
@@ -119,6 +141,8 @@ export const toBoardRow = (row: DebtRow): BoardRow => ({
   lastNote: row.lastNote,
   operatorName: row.operatorName,
   nextCallState: row.nextCallState,
+  collectorName: row.collectorName,
+  nextVisitState: row.nextVisitState,
   openedAt: row.openedAt,
   href: debtPath(row.file.id),
 })

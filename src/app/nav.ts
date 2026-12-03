@@ -3,6 +3,7 @@ import {
   Banknote,
   BanknoteX,
   ChartColumn,
+  ChartNoAxesCombined,
   CalendarDays,
   MapPin,
   FileText,
@@ -94,6 +95,12 @@ export const NAV: NavGroup[] = [
     title: 'navGroup.partners',
     items: [
       { to: ROUTES.merchants, icon: Store, label: 'nav.merchants', about: 'about.merchants' },
+      {
+        to: ROUTES.merchantAnalytics,
+        icon: ChartNoAxesCombined,
+        label: 'nav.merchantAnalytics',
+        about: 'about.merchantAnalytics',
+      },
       { to: ROUTES.reviews, icon: Star, label: 'nav.reviews', about: 'about.reviews' },
       {
         to: ROUTES.merchantRoles,

@@ -20,21 +20,11 @@ import { Modal } from '@/shared/ui/Modal'
 import { SelectField } from '@/shared/ui/SelectField'
 import { TextAreaField } from '@/shared/ui/TextAreaField'
 import { moveIn, type DebtTarget } from '../lib/board'
+import { footer } from '../lib/dialogFooter'
 import { atSlot, dateText, slotOf, TIME_SLOTS } from '../lib/rows'
 
-const footer = (onClose: () => void, onSave: () => void, cancel: string, save: string) => (
-  <>
-    <Button size="sm" variant="ghost" className="ml-auto px-4!" onClick={onClose}>
-      {cancel}
-    </Button>
-    <Button size="sm" className="px-4!" onClick={onSave}>
-      {save}
-    </Button>
-  </>
-)
-
 /** A day and a half-hour slot side by side. */
-function DayAndTime({
+export function DayAndTime({
   label,
   day,
   onDay,
