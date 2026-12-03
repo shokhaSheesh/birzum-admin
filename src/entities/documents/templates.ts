@@ -1,4 +1,3 @@
-import { brandContactsStore } from '@/entities/microloans/brandContacts'
 import type { Brand } from '@/shared/config/workspaces'
 import type { Lang } from '@/shared/i18n/dictionaries'
 import { createStore } from '@/shared/lib/createStore'
@@ -439,34 +438,37 @@ function infoSheetRu(org: Org & { nameRu: string; addressRu: string }): Block[] 
 
 const at = (month: number, day: number) => new Date(2026, month, day, 10)
 
+/**
+ * Each brand's own details as its documents print them. The «Tashkilot» fields read these too.
+ * Replace with the brand's contacts from the API.
+ */
+export const ORGS: Record<Brand, Org & { nameRu: string; addressRu: string; mainPhone: string }> = {
+  fortuna: {
+    name: '“Fortuna Biznes mikromoliya tashkiloti” MChJ',
+    nameRu: 'ООО «Микрофинансовая организация Fortuna Biznes»',
+    inn: '303 863 499',
+    phone: '+998 55 808 40 00',
+    mainPhone: '+998 73 244 40 00',
+    address: 'Fargʻona viloyati, Fargʻona sh., B. Margʻinoniy 12-uy',
+    addressRu: 'Ферганская область, г. Фергана, ул. Б. Маргиноний, 12',
+    website: 'fortunabiznes.uz',
+    email: 'info@fortunabiznes.uz',
+  },
+  vodiy: {
+    name: '“Vodiy Taraqqiyot mikromoliya tashkiloti” MChJ',
+    nameRu: 'ООО «Микрофинансовая организация Vodiy Taraqqiyot»',
+    inn: '___ ___ ___',
+    phone: '+998 73 529 14 34',
+    mainPhone: '+998 73 529 14 34',
+    address: 'Fargʻona viloyati, Buvayda tumani, Yangiqoʻrgʻon MFY, Yangiqoʻrgʻon koʻchasi, 2-uy',
+    addressRu: 'Ферганская область, Бувайдинский район, МСГ Янгикурган, ул. Янгикурган, 2',
+    website: 'vodiytaraqqiyot.uz',
+    email: 'vodiymko@mail.ru',
+  },
+}
+
 function seed(): DocTemplate[] {
-  const contacts = brandContactsStore.getAll()
-  const orgOf = (brand: Brand) => {
-    const c = contacts.find((item) => item.id === brand)!
-    const phone = (digits: string) =>
-      `+998 ${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5, 7)} ${digits.slice(7)}`
-    return brand === 'fortuna'
-      ? {
-          name: '“Fortuna Biznes mikromoliya tashkiloti” MChJ',
-          nameRu: 'ООО «Микрофинансовая организация Fortuna Biznes»',
-          inn: '303 863 499',
-          phone: '+998 55 808 40 00',
-          address: 'Fargʻona viloyati, Fargʻona sh., B. Margʻinoniy 12-uy',
-          addressRu: c.address.ru,
-          website: c.website,
-          email: c.email,
-        }
-      : {
-          name: '“Vodiy Taraqqiyot mikromoliya tashkiloti” MChJ',
-          nameRu: 'ООО «Микрофинансовая организация Vodiy Taraqqiyot»',
-          inn: '___ ___ ___',
-          phone: phone(c.phones[0]),
-          address: c.address.uz,
-          addressRu: c.address.ru,
-          website: c.website,
-          email: c.email,
-        }
-  }
+  const orgOf = (brand: Brand) => ORGS[brand]
   return (['fortuna', 'vodiy'] as const).flatMap((brand): DocTemplate[] => {
     const org = orgOf(brand)
     return [

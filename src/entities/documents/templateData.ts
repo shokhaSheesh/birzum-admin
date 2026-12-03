@@ -1,11 +1,10 @@
-import { brandContactsStore } from '@/entities/microloans/brandContacts'
 import { loanApplicationsStore, type LoanApplication } from '@/entities/microloans/applications'
 import { loanClientsStore } from '@/entities/microloans/loanClients'
 import { cardText, scheduleOf, type Loan } from '@/entities/microloans/loans'
 import type { Brand } from '@/shared/config/workspaces'
 import type { Lang } from '@/shared/i18n/dictionaries'
 import { formatDate, formatDateTime, groupDigits } from '@/shared/lib/format'
-import type { FieldKey } from './templates'
+import { ORGS, type FieldKey } from './templates'
 
 /** One row of the payment schedule block. */
 export type ScheduleRow = {
@@ -68,7 +67,7 @@ function build(
   })
   const interest = items.reduce((total, item) => total + item.interest, 0)
   const r = terms.rate / 100 / 12
-  const contacts = brandContactsStore.get(terms.brand)
+  const org = ORGS[terms.brand]
   const seed = Number(passport.replace(/\D/g, '').slice(-4)) || 0
   const issued = new Date(2019 + (seed % 5), seed % 12, 1 + (seed % 27))
   return {
@@ -87,14 +86,14 @@ function build(
       passportNumber: passport.slice(2),
       passportIssuedAt: formatDate(issued),
       passportIssuedBy: ISSUERS[seed % ISSUERS.length],
-      orgAddress: contacts?.address[lang] ?? '',
-      orgPhone: contacts ? phoneText(contacts.phones[0]) : '',
-      orgWebsite: contacts?.website ?? '',
-      orgEmail: contacts?.email ?? '',
+      orgAddress: lang === 'ru' ? org.addressRu : org.address,
+      orgPhone: org.mainPhone,
+      orgWebsite: org.website,
+      orgEmail: org.email,
       ...extra,
     },
     schedule,
-    offerUrl: `https://${contacts?.website ?? 'birzumnasiya.uz'}/oferta`,
+    offerUrl: `https://${org.website}/oferta`,
   }
 }
 
